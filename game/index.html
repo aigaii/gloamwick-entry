@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gloamwick — a duel of embers</title>
+<style>
+  :root{
+    --ink:#f3e9d2; --dim:#b9a888; --gold:#e8b64c; --gold2:#ffdf8e;
+    --felt:#14213d; --felt2:#0b1226; --panel:#1b2a4a; --line:#3d5480;
+    --ember:#ff7a3c; --tide:#3ec6d8; --thorn:#7fd069; --star:#c792ff;
+    --bad:#ff5d5d; --good:#8fe388;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; user-select:none}
+  html,body{height:100%}
+  body{
+    font-family:Georgia,'Times New Roman',serif; color:var(--ink); overflow:hidden;
+    background:
+      radial-gradient(1100px 520px at 50% -10%, #2c4470 0%, transparent 60%),
+      radial-gradient(900px 600px at 85% 115%, #3a2350 0%, transparent 55%),
+      radial-gradient(700px 500px at 8% 110%, #123a3a 0%, transparent 55%),
+      linear-gradient(180deg,#0d1730,#070d1d 70%);
+  }
+  #stars{position:fixed; inset:0; pointer-events:none; opacity:.8}
+  #app{position:relative; width:1280px; height:720px; margin:0 auto; display:flex; padding:14px; gap:14px}
+  /* ---------- table ---------- */
+  #table{
+    flex:1; position:relative; border-radius:22px; padding:12px 18px 10px;
+    background:
+      radial-gradient(760px 340px at 50% 46%, rgba(232,182,76,.13), transparent 65%),
+      repeating-radial-gradient(circle at 50% 46%, rgba(255,255,255,.022) 0 2px, transparent 2px 26px),
+      linear-gradient(180deg,#1a2c52,#101d3a 55%,#0c1730);
+    border:2px solid #54689a; outline:1px solid rgba(232,182,76,.35); outline-offset:-7px;
+    box-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 0 90px rgba(0,0,0,.5);
+    display:flex; flex-direction:column;
+  }
+  .heroRow{display:flex; align-items:center; gap:14px; height:74px}
+  .portrait{
+    width:62px; height:62px; border-radius:50%; flex:none; position:relative;
+    display:flex; align-items:center; justify-content:center; font-size:32px;
+    border:3px solid var(--gold); box-shadow:0 0 18px rgba(232,182,76,.45), inset 0 0 16px rgba(0,0,0,.5);
+  }
+  #foeFace{background:radial-gradient(circle at 38% 30%,#5b3a7a,#241239 70%)}
+  #youFace{background:radial-gradient(circle at 38% 30%,#8a5a1e,#3a2408 70%)}
+  .portrait.targetable{cursor:pointer; animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 10px rgba(255,93,93,.5)}50%{box-shadow:0 0 30px rgba(255,93,93,.95)}}
+  .heroInfo{min-width:190px}
+  .heroName{font-size:21px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold2)}
+  .heroSub{font-size:12.5px; color:var(--dim); font-style:italic; margin-top:2px}
+  .hpbar{width:210px; height:15px; border-radius:8px; background:#0a0f20; border:1px solid var(--line); margin-top:5px; position:relative; overflow:hidden}
+  .hpfill{height:100%; border-radius:8px; transition:width .5s ease}
+  #foeHpFill{background:linear-gradient(90deg,#8e2f4f,#ff5d7a)}
+  #youHpFill{background:linear-gradient(90deg,#2f7a4f,#8fe388)}
+  .hptext{position:absolute; inset:0; text-align:center; font-size:11.5px; line-height:15px; letter-spacing:.12em; color:#fff; text-shadow:0 1px 2px #000}
+  .deckInfo{margin-left:auto; text-align:right; font-size:13px; color:var(--dim); line-height:1.5}
+  .deckInfo b{color:var(--ink); font-size:16px}
+  .wax{display:flex; gap:4px; align-items:center}
+  .wax .pip{width:15px; height:15px; border-radius:50% 50% 50% 4px; transform:rotate(45deg);
+    background:#26365c; border:1px solid var(--line)}
+  .wax .pip.on{background:radial-gradient(circle at 40% 35%,#fff3c4,var(--gold) 60%,#b97e1e);
+    box-shadow:0 0 9px rgba(255,200,80,.85); border-color:var(--gold)}
+  .waxLabel{font-size:11px; letter-spacing:.18em; color:var(--dim); margin-right:4px}
+  /* ---------- boards & hands ---------- */
+  .board{display:flex; gap:12px; justify-content:center; align-items:center; height:138px}
+  .slot{width:104px; height:132px; border-radius:12px; border:1.5px dashed rgba(150,175,220,.28);
+    background:rgba(8,14,30,.35)}
+  #midline{display:flex; align-items:center; gap:14px; height:34px}
+  #midline .rule{flex:1; height:1px; background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  #banner{font-size:15px; letter-spacing:.22em; text-transform:uppercase; color:var(--gold2);
+    text-shadow:0 0 14px rgba(232,182,76,.6); white-space:nowrap}
+  #hand{display:flex; gap:10px; justify-content:center; align-items:flex-end; height:158px; padding-top:6px}
+  #foeHand{display:flex; gap:7px; justify-content:center; height:44px; align-items:flex-start}
+  .cardback{width:34px; height:46px; border-radius:6px; border:1.5px solid var(--gold);
+    background:repeating-linear-gradient(45deg,#2a1a4a 0 5px,#1c1136 5px 10px);
+    box-shadow:0 4px 10px rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center;
+    color:var(--gold); font-size:16px}
+  /* ---------- cards ---------- */
+  .card{
+    width:112px; height:152px; border-radius:13px; position:relative; flex:none;
+    padding:7px 8px 6px; color:#1c1408; cursor:pointer;
+    border:2px solid #0d0a05;
+    box-shadow:0 8px 18px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,255,255,.35);
+    transition:transform .16s ease, box-shadow .16s ease;
+    display:flex; flex-direction:column;
+  }
+  .card.small{width:104px; height:132px; cursor:default}
+  .card.ember{background:linear-gradient(165deg,#ffd9a8,#ff9a52 45%,#c94f1e)}
+  .card.tide{background:linear-gradient(165deg,#c9f4fb,#5fc9dd 45%,#1e6f96)}
+  .card.thorn{background:linear-gradient(165deg,#e2f7c9,#93d977 45%,#3d7a2e)}
+  .card.star{background:linear-gradient(165deg,#efdcff,#b98ae8 45%,#5d3596)}
+  .card.playable:hover{transform:translateY(-16px) scale(1.05); z-index:5;
+    box-shadow:0 18px 30px rgba(0,0,0,.6),0 0 22px rgba(255,223,142,.75)}
+  .card.unplayable{filter:saturate(.35) brightness(.72); cursor:not-allowed}
+  .card.selected{transform:translateY(-10px); box-shadow:0 0 0 3px var(--gold2),0 14px 26px rgba(0,0,0,.6)}
+  .card.ready{box-shadow:0 0 0 2px var(--good),0 8px 18px rgba(0,0,0,.55)}
+  .card.targetable{cursor:pointer; animation:cardPulse 1s infinite}
+  @keyframes cardPulse{0%,100%{box-shadow:0 0 0 2px rgba(255,93,93,.6)}50%{box-shadow:0 0 0 4px rgba(255,93,93,1),0 0 24px rgba(255,93,93,.8)}}
+  .card .cost{position:absolute; top:-9px; left:-9px; width:30px; height:30px; border-radius:50%;
+    background:radial-gradient(circle at 38% 32%,#fff3c4,var(--gold) 58%,#9a6a14);
+    border:2px solid #5d430c; color:#3a2803; font-weight:bold; font-size:17px;
+    display:flex; align-items:center; justify-content:center; z-index:2;
+    box-shadow:0 3px 8px rgba(0,0,0,.5)}
+  .card .cname{font-size:13.5px; font-weight:bold; line-height:1.12; min-height:30px; padding-left:16px}
+  .card.small .cname{font-size:12.5px; min-height:27px}
+  .card .art{height:52px; border-radius:8px; margin:3px 0 5px; position:relative; overflow:hidden;
+    border:1.5px solid rgba(20,12,2,.55); display:flex; align-items:center; justify-content:center}
+  .card.small .art{height:40px}
+  .card .art .glyph{font-size:36px; filter:drop-shadow(0 3px 4px rgba(0,0,0,.55)); z-index:1}
+  .card.small .art .glyph{font-size:29px}
+  .ember .art{background:radial-gradient(circle at 50% 88%,#ffe9a8,#ff7a3c 48%,#6e1f08)}
+  .tide .art{background:radial-gradient(circle at 50% 12%,#d9fbff,#3ec6d8 48%,#0d3d5c)}
+  .thorn .art{background:radial-gradient(circle at 50% 88%,#f2ffd9,#7fd069 48%,#1d4a22)}
+  .star .art{background:radial-gradient(circle at 50% 18%,#f6e8ff,#9a63d8 50%,#2a1247)}
+  .card .ctext{font-size:11px; line-height:1.28; flex:1; font-style:italic}
+  .card.small .ctext{font-size:10px}
+  .card .stats{display:flex; justify-content:space-between; align-items:center; margin-top:2px}
+  .card .atk,.card .hp{width:27px; height:27px; border-radius:50%; font-weight:bold; font-size:16px;
+    display:flex; align-items:center; justify-content:center; border:2px solid rgba(20,12,2,.7)}
+  .card .atk{background:radial-gradient(circle at 38% 32%,#ffe2b0,#e8873a 65%,#9a4d10); color:#331a02}
+  .card .hp{background:radial-gradient(circle at 38% 32%,#ffc9c9,#e04a4a 65%,#8e1f1f); color:#fff}
+  .card .hp.hurt{color:#ffe27a}
+  .card .suit{font-size:15px}
+  .card .kw{font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; font-weight:bold;
+    background:rgba(20,12,2,.75); color:var(--gold2); border-radius:6px; padding:1px 5px}
+  .shake{animation:shake .38s}
+  @keyframes shake{20%{transform:translateX(-6px)}45%{transform:translateX(6px)}70%{transform:translateX(-4px)}}
+  .lunge{animation:lunge .38s}
+  @keyframes lunge{40%{transform:translateY(-18px) scale(1.07)}}
+  .lungeDown{animation:lungeDown .38s}
+  @keyframes lungeDown{40%{transform:translateY(18px) scale(1.07)}}
+  .floatNum{position:absolute; font-size:30px; font-weight:bold; color:#ff6b6b; z-index:40;
+    text-shadow:0 2px 0 #400,0 0 14px rgba(255,80,80,.8); pointer-events:none;
+    animation:floatUp 1.05s ease-out forwards}
+  .floatNum.heal{color:#8fe388; text-shadow:0 2px 0 #040,0 0 14px rgba(120,255,140,.8)}
+  @keyframes floatUp{to{transform:translateY(-52px); opacity:0}}
+  /* ---------- sidebar ---------- */
+  #side{width:262px; flex:none; display:flex; flex-direction:column; gap:12px}
+  .panel{background:linear-gradient(180deg,rgba(27,42,74,.92),rgba(15,24,46,.94));
+    border:1.5px solid var(--line); border-radius:16px; padding:13px 15px;
+    box-shadow:0 14px 34px rgba(0,0,0,.45)}
+  #logo{font-size:31px; letter-spacing:.16em; color:var(--gold2); text-align:center;
+    text-shadow:0 0 22px rgba(232,182,76,.55)}
+  #tagline{text-align:center; font-style:italic; color:var(--dim); font-size:13px; margin-top:2px}
+  #turnInfo{display:flex; justify-content:space-between; font-size:13.5px; margin-top:10px; color:var(--dim)}
+  #turnInfo b{color:var(--ink)}
+  #endTurn{width:100%; padding:13px; font-family:inherit; font-size:17px; letter-spacing:.14em;
+    text-transform:uppercase; border-radius:12px; cursor:pointer; color:#2c1d02; font-weight:bold;
+    background:linear-gradient(180deg,#ffe9a8,var(--gold) 55%,#c08a24); border:2px solid #7a5a10;
+    box-shadow:0 6px 18px rgba(232,182,76,.35)}
+  #endTurn:hover:not(:disabled){filter:brightness(1.08)}
+  #endTurn:disabled{filter:grayscale(.7) brightness(.65); cursor:wait}
+  #hint{font-size:13.5px; line-height:1.45; color:var(--ink); min-height:58px}
+  #hint b{color:var(--gold2)}
+  #log{flex:1; overflow:hidden; font-size:12.5px; line-height:1.55; color:var(--dim)}
+  #log div{border-bottom:1px dotted rgba(150,175,220,.18); padding:2.5px 0}
+  #log .you{color:#a8d8ff} #log .foe{color:#ffb3c2} #log .sys{color:var(--gold2)}
+  .keys{font-size:11.5px; color:var(--dim); line-height:1.7}
+  .keys b{color:var(--ink); background:#26365c; border:1px solid var(--line);
+    border-radius:4px; padding:0 5px; font-family:inherit}
+  /* ---------- overlays ---------- */
+  .overlay{position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(900px 560px at 50% 42%,rgba(44,68,112,.55),rgba(4,8,18,.88) 75%)}
+  .sheet{width:760px; text-align:center; padding:38px 54px 34px; border-radius:24px;
+    background:linear-gradient(180deg,rgba(30,46,82,.96),rgba(13,22,44,.97));
+    border:2px solid var(--gold); box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 60px rgba(232,182,76,.25)}
+  .sheet h1{font-size:64px; letter-spacing:.18em; color:var(--gold2);
+    text-shadow:0 0 34px rgba(232,182,76,.65)}
+  .sheet h2{font-size:20px; font-weight:normal; font-style:italic; color:var(--dim); margin:4px 0 18px}
+  .rules{display:flex; gap:14px; margin:16px 0 20px}
+  .rule3{flex:1; background:rgba(8,14,30,.55); border:1px solid var(--line); border-radius:14px;
+    padding:13px 12px; font-size:13.5px; line-height:1.5; color:var(--ink)}
+  .rule3 .big{font-size:27px; display:block; margin-bottom:5px}
+  .rule3 b{color:var(--gold2)}
+  .diffRow{display:flex; gap:12px; justify-content:center; margin-bottom:20px}
+  .diff{font-family:inherit; cursor:pointer; border-radius:13px; padding:11px 20px; font-size:15px;
+    background:#1b2a4a; color:var(--ink); border:1.5px solid var(--line)}
+  .diff small{display:block; color:var(--dim); font-size:11.5px; margin-top:2px}
+  .diff.sel{border-color:var(--gold); background:#33477a; box-shadow:0 0 18px rgba(232,182,76,.4)}
+  .bigBtn{font-family:inherit; font-size:20px; letter-spacing:.16em; text-transform:uppercase;
+    font-weight:bold; cursor:pointer; color:#2c1d02; padding:15px 46px; border-radius:14px;
+    background:linear-gradient(180deg,#ffe9a8,var(--gold) 55%,#c08a24); border:2px solid #7a5a10;
+    box-shadow:0 10px 28px rgba(232,182,76,.45)}
+  .bigBtn:hover{filter:brightness(1.09)}
+  .fanRow{display:flex; justify-content:center; gap:10px; margin:6px 0 4px}
+  .fanRow .card{width:96px; height:130px; cursor:default}
+  .fanRow .card:nth-child(1){transform:rotate(-7deg) translateY(8px)}
+  .fanRow .card:nth-child(3){transform:rotate(7deg) translateY(8px)}
+  #endStats{display:flex; gap:14px; justify-content:center; margin:18px 0 22px}
+  .stat{background:rgba(8,14,30,.55); border:1px solid var(--line); border-radius:13px;
+    padding:11px 20px; min-width:118px}
+  .stat .v{font-size:29px; color:var(--gold2)}
+  .stat .k{font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); margin-top:2px}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="app">
+  <div id="table">
+    <div id="foeHand"></div>
+    <div class="heroRow">
+      <div class="portrait" id="foeFace" title="The Gloam">🌑</div>
+      <div class="heroInfo">
+        <div class="heroName">The Gloam</div>
+        <div class="heroSub">it collects unlit candles… and keepers</div>
+        <div class="hpbar"><div class="hpfill" id="foeHpFill"></div><div class="hptext" id="foeHpText"></div></div>
+      </div>
+      <div class="wax" id="foeWax"><span class="waxLabel">WAX</span></div>
+      <div class="deckInfo">deck <b id="foeDeck">0</b><br>hand <b id="foeHandN">0</b></div>
+    </div>
+    <div class="board" id="foeBoard"></div>
+    <div id="midline"><div class="rule"></div><div id="banner">✦ Gloamwick ✦</div><div class="rule"></div></div>
+    <div class="board" id="youBoard"></div>
+    <div class="heroRow">
+      <div class="portrait" id="youFace" title="You, the Wickkeeper">🕯️</div>
+      <div class="heroInfo">
+        <div class="heroName">Wickkeeper</div>
+        <div class="heroSub">last light on the marsh road</div>
+        <div class="hpbar"><div class="hpfill" id="youHpFill"></div><div class="hptext" id="youHpText"></div></div>
+      </div>
+      <div class="wax" id="youWax"><span class="waxLabel">WAX</span></div>
+      <div class="deckInfo">deck <b id="youDeck">0</b><br>hand <b id="youHandN">0</b></div>
+    </div>
+    <div id="hand"></div>
+  </div>
+  <div id="side">
+    <div class="panel">
+      <div id="logo">GLOAMWICK</div>
+      <div id="tagline">a duel of embers, in cards</div>
+      <div id="turnInfo"><span>Round <b id="roundN">–</b></span><span id="phase">not started</span></div>
+    </div>
+    <button id="endTurn" disabled>End turn ⏎</button>
+    <div class="panel" id="hint">Light the first candle to begin.</div>
+    <div class="panel" id="log"></div>
+    <div class="panel keys">
+      <b>1–7</b> play card &nbsp;<b>Space</b> end turn<br>
+      <b>Esc</b> cancel &nbsp;<b>M</b> sound &nbsp;<b>R</b> restart
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="titleScr">
+  <div class="sheet">
+    <h1>GLOAMWICK</h1>
+    <h2>— a duel of embers —</h2>
+    <div class="fanRow" id="fanRow"></div>
+    <div class="rules">
+      <div class="rule3"><span class="big">🕯️</span><b>Spend wax.</b> Each round your candle grows: play creatures &amp; spells for their wax cost.</div>
+      <div class="rule3"><span class="big">⚔️</span><b>Trade blows.</b> Click a ready creature, then its target. <b>Guard</b> must be fought first; <b>Swift</b> strikes at once.</div>
+      <div class="rule3"><span class="big">🌑</span><b>Snuff the Gloam.</b> Bring its 24 life to zero before it darkens yours.</div>
+    </div>
+    <div class="diffRow" id="diffRow">
+      <button class="diff" data-d="0">🕯️ Candle<small>a gentle first duel · Gloam 20 life</small></button>
+      <button class="diff sel" data-d="1">🏮 Lantern<small>the true duel · Gloam 24 life</small></button>
+      <button class="diff" data-d="2">🔥 Pyre<small>it comes hungry · Gloam 28 life</small></button>
+    </div>
+    <button class="bigBtn" id="startBtn">Light the candle</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endScr">
+  <div class="sheet">
+    <h1 id="endTitle">DAWN</h1>
+    <h2 id="endSub"></h2>
+    <div id="endStats"></div>
+    <button class="bigBtn" id="againBtn">Duel again</button>
+  </div>
+</div>
+<script>
+'use strict';
+/* ================= Gloamwick — an original card duel =================
+   You are the Wickkeeper. Spend wax each round to summon ember, tide,
+   thorn and star creatures and cast spells; trade attacks across the
+   table and bring the Gloam's life to zero before it snuffs yours. */
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let seed = parseInt(params.get('seed') || '20261218', 10) >>> 0;
+function rng(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const ri = n => Math.floor(rng() * n);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--){ const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sleep = ms => new Promise(r => setTimeout(r, ms * (window.__speed || 1)));
+
+/* ---- card pool: [name, suit, cost, atk, hp, glyph, keyword, text, spell] ---- */
+const SUIT = { ember:'🔥', tide:'🌊', thorn:'🌿', star:'✦' };
+const POOL = [
+  ['Cinder Imp','ember',1,2,1,'👺','swift','Swift. A spark with opinions.',null],
+  ['Wax Golem','ember',2,2,4,'🗿','','Slow, warm, and very hard to move.',null],
+  ['Ember Fox','ember',2,3,2,'🦊','','It steals coals from cold hearths.',null],
+  ['Lantern Knight','ember',3,3,4,'🏮','guard','Guard. Her light does not flicker.',null],
+  ['Pyre Hound','ember',4,5,3,'🐺','','It fetches. Mostly fire.',null],
+  ['Sunken Bell','tide',2,1,5,'🔔','guard','Guard. It tolls under black water.',null],
+  ['Mist Heron','tide',3,3,3,'🪽','drain','Drain: its strikes mend you.',null],
+  ['Tide Serpent','tide',5,6,5,'🐍','','The marsh road ends where it sleeps.',null],
+  ['Bramble Cub','thorn',1,1,3,'🐻','','Small. Mostly thorns.',null],
+  ['Thorn Matriarch','thorn',4,4,6,'🌹','guard','Guard. Every rose keeps its knives.',null],
+  ['Mossback Elk','thorn',5,5,7,'🫎','','Older than the road. Patient as winter.',null],
+  ['Star Moth','star',2,2,2,'🦋','swift','Swift. Drawn to every last light.',null],
+  ['Comet Herald','star',4,4,4,'☄️','swift','Swift. It arrives before its news.',null],
+  ['The Ninth Moon','star',6,7,7,'🌙','','Eight moons watch. The ninth decides.',null],
+  ['Kindle','ember',1,0,0,'✨','','Deal 2 damage to any target.',{dmg:2}],
+  ['Drown the Dark','tide',3,0,0,'🌀','','Deal 4 damage to a creature.',{dmg:4,creatureOnly:true}],
+  ['Second Dawn','star',2,0,0,'🌅','','Restore 5 life to the Wickkeeper.',{heal:5}],
+  ['Read the Ashes','thorn',2,0,0,'📜','','Draw 2 cards.',{draw:2}],
+  ['Bless the Wick','ember',2,0,0,'🕯️','','Give a friendly creature +2/+2.',{buff:2}],
+];
+const byName = Object.fromEntries(POOL.map(c => [c[0], c]));
+let uid = 1;
+function makeCard(name){
+  const c = byName[name];
+  return { uid: uid++, name:c[0], suit:c[1], cost:c[2], atk:c[3], hp:c[4], maxHp:c[4],
+           glyph:c[5], kw:c[6], text:c[7], spell:c[8] };
+}
+function buildDeck(){
+  const list = ['Cinder Imp','Cinder Imp','Bramble Cub','Bramble Cub','Wax Golem','Wax Golem',
+    'Ember Fox','Ember Fox','Sunken Bell','Star Moth','Star Moth','Kindle','Kindle',
+    'Lantern Knight','Lantern Knight','Mist Heron','Read the Ashes','Bless the Wick',
+    'Pyre Hound','Thorn Matriarch','Comet Herald','Drown the Dark','Second Dawn',
+    'Tide Serpent','Mossback Elk','The Ninth Moon'];
+  return shuffle(list.map(makeCard));
+}
+
+/* ---- state ---- */
+const G = { started:false, over:false, turn:'you', round:0, diff:1,
+  you:null, foe:null, selAttacker:null, selSpell:null, busy:false,
+  stats:{ played:0, dealt:0, taken:0, slain:0 } };
+function hero(hp){ return { hp, maxHp:hp, wax:0, waxMax:0, deck:buildDeck(), hand:[], board:[], fatigue:0 }; }
+
+function log(msg, cls){
+  const d = document.createElement('div'); if (cls) d.className = cls;
+  d.textContent = msg; const box = $('log'); box.prepend(d);
+  while (box.children.length > 14) box.lastChild.remove();
+}
+function hint(html){ $('hint').innerHTML = html; }
+function banner(t){ $('banner').textContent = t; }
+
+/* ---- sound: tiny synthesized chimes, no assets ---- */
+let AC = null, muted = false;
+function tone(f, t, type, vol, slide){
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, AC.currentTime + t);
+    g.gain.setValueAtTime(vol || .12, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + t);
+    o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + t);
+  } catch(e){}
+}
+const sfx = {
+  play(){ tone(520,.18,'triangle',.14,880); },
+  spell(){ tone(880,.3,'sine',.13,1320); tone(1320,.22,'sine',.07,1760); },
+  hit(){ tone(160,.16,'square',.1,70); },
+  die(){ tone(300,.4,'sawtooth',.07,60); },
+  hurt(){ tone(220,.25,'square',.11,110); },
+  heal(){ tone(660,.35,'sine',.11,990); },
+  turn(){ tone(440,.14,'triangle',.1,660); },
+  win(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.5,'triangle',.14),i*150)); },
+  lose(){ [392,330,262,196].forEach((f,i)=>setTimeout(()=>tone(f,.55,'triangle',.13),i*180)); },
+};
+
+/* ---- rendering ---- */
+function cardEl(c, opts){
+  opts = opts || {};
+  const el = document.createElement('div');
+  el.className = 'card ' + c.suit + (opts.small ? ' small' : '');
+  el.dataset.uid = c.uid;
+  const kw = c.kw ? '<span class="kw">' + c.kw + '</span>' : '';
+  const stats = c.spell
+    ? '<span class="kw">spell</span><span class="suit">' + SUIT[c.suit] + '</span><span class="kw">' + c.suit + '</span>'
+    : '<span class="atk" title="attack">⚔' + c.atk + '</span>' + kw +
+      '<span class="hp' + (c.hp < c.maxHp ? ' hurt' : '') + '" title="life">♥' + c.hp + '</span>';
+  el.innerHTML = '<div class="cost" title="wax cost">' + c.cost + '</div>' +
+    '<div class="cname">' + c.name + '</div>' +
+    '<div class="art"><span class="glyph">' + c.glyph + '</span></div>' +
+    '<div class="ctext">' + c.text + '</div>' +
+    '<div class="stats">' + stats + '</div>';
+  return el;
+}
+function waxPips(el, h){
+  el.querySelectorAll('.pip').forEach(p => p.remove());
+  for (let i = 0; i < Math.max(h.waxMax, 1); i++){
+    const p = document.createElement('span');
+    p.className = 'pip' + (i < h.wax ? ' on' : ''); el.appendChild(p);
+  }
+}
+function render(){
+  if (!G.you) return;
+  const you = G.you, foe = G.foe;
+  $('foeHpFill').style.width = Math.max(0, foe.hp / foe.maxHp * 100) + '%';
+  $('youHpFill').style.width = Math.max(0, you.hp / you.maxHp * 100) + '%';
+  $('foeHpText').textContent = '♥ ' + Math.max(0, foe.hp) + ' / ' + foe.maxHp;
+  $('youHpText').textContent = '♥ ' + Math.max(0, you.hp) + ' / ' + you.maxHp;
+  $('foeDeck').textContent = foe.deck.length; $('youDeck').textContent = you.deck.length;
+  $('foeHandN').textContent = foe.hand.length; $('youHandN').textContent = you.hand.length;
+  $('roundN').textContent = G.round || '–';
+  $('phase').textContent = G.over ? 'duel over' : (G.turn === 'you' ? 'your move' : 'the Gloam stirs…');
+  waxPips($('youWax'), you); waxPips($('foeWax'), foe);
+  /* foe hand: face-down backs */
+  const fh = $('foeHand'); fh.innerHTML = '';
+  foe.hand.forEach(() => { const b = document.createElement('div'); b.className = 'cardback'; b.textContent = '✦'; fh.appendChild(b); });
+  /* boards */
+  for (const [side, boxId] of [['foe','foeBoard'], ['you','youBoard']]){
+    const box = $(boxId); box.innerHTML = '';
+    const h = G[side];
+    h.board.forEach(c => {
+      const el = cardEl(c, { small:true });
+      if (side === 'you' && G.turn === 'you' && !G.busy && c.ready && !G.selSpell) el.classList.add('ready');
+      if (G.selAttacker === c) el.classList.add('selected');
+      if (isTargetable(side, c)) el.classList.add('targetable');
+      el.onclick = () => onBoardClick(side, c, el);
+      box.appendChild(el);
+    });
+    for (let i = h.board.length; i < 5; i++){ const s = document.createElement('div'); s.className = 'slot'; box.appendChild(s); }
+  }
+  /* your hand */
+  const hand = $('hand'); hand.innerHTML = '';
+  you.hand.forEach((c, i) => {
+    const el = cardEl(c);
+    const can = G.turn === 'you' && !G.busy && !G.over && c.cost <= you.wax &&
+      (c.spell || you.board.length < 5);
+    el.classList.add(can ? 'playable' : 'unplayable');
+    if (G.selSpell && G.selSpell.card === c) el.classList.add('selected');
+    el.title = 'Press ' + (i + 1) + ' or click to play';
+    el.onclick = () => onHandClick(c, el);
+    hand.appendChild(el);
+  });
+  $('endTurn').disabled = !(G.started && G.turn === 'you' && !G.busy && !G.over);
+  $('foeFace').classList.toggle('targetable', isHeroTargetable('foe'));
+  $('youFace').classList.toggle('targetable', isHeroTargetable('you'));
+}
+function guards(side){ return G[side].board.filter(c => c.kw === 'guard'); }
+function isTargetable(side, c){
+  if (G.over || G.busy || G.turn !== 'you') return false;
+  if (G.selSpell){
+    const s = G.selSpell.card.spell;
+    if (s.buff) return side === 'you';
+    return true; /* damage spells may hit any creature */
+  }
+  if (G.selAttacker && side === 'foe'){
+    const g = guards('foe');
+    return g.length === 0 || c.kw === 'guard';
+  }
+  return false;
+}
+function isHeroTargetable(side){
+  if (G.over || G.busy || G.turn !== 'you') return false;
+  if (G.selSpell) return side === 'foe' && !!G.selSpell.card.spell.dmg && !G.selSpell.card.spell.creatureOnly;
+  if (G.selAttacker && side === 'foe') return guards('foe').length === 0;
+  return false;
+}
+function floatNum(anchorEl, text, cls){
+  if (!anchorEl) return;
+  const r = anchorEl.getBoundingClientRect(), t = $('table').getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className = 'floatNum ' + (cls || ''); d.textContent = text;
+  d.style.left = (r.left - t.left + r.width / 2 - 16) + 'px';
+  d.style.top = (r.top - t.top + 6) + 'px';
+  $('table').appendChild(d); setTimeout(() => d.remove(), 1100);
+}
+function findEl(uid){ return document.querySelector('[data-uid="' + uid + '"]'); }
+
+/* ---- core rules ---- */
+function draw(h, n, who){
+  for (let i = 0; i < n; i++){
+    if (h.deck.length === 0){
+      h.fatigue++; h.hp -= h.fatigue;
+      log((who === 'you' ? 'Your candle gutters' : 'The Gloam thins') + ' — fatigue ' + h.fatigue + '.', 'sys');
+      continue;
+    }
+    if (h.hand.length >= 8){ h.deck.pop(); log('A card burns away — hand full.', 'sys'); continue; }
+    h.hand.push(h.deck.pop());
+  }
+}
+function checkEnd(){
+  if (G.over) return true;
+  if (G.foe.hp <= 0 || G.you.hp <= 0){
+    G.over = true;
+    const won = G.foe.hp <= 0 && G.you.hp > 0;
+    setTimeout(() => showEnd(won), 900);
+    banner(won ? '✦ Dawn breaks ✦' : '🌑 The dark takes the road 🌑');
+    render(); return true;
+  }
+  return false;
+}
+function sweepDead(){
+  for (const side of ['you','foe']){
+    const dead = G[side].board.filter(c => c.hp <= 0);
+    dead.forEach(c => { log(c.name + ' is snuffed out.', side === 'you' ? 'you' : 'foe');
+      if (side === 'foe') G.stats.slain++; sfx.die(); });
+    G[side].board = G[side].board.filter(c => c.hp > 0);
+  }
+}
+async function damageHero(side, n, anchor){
+  G[side].hp -= n;
+  if (side === 'foe') G.stats.dealt += n; else G.stats.taken += n;
+  floatNum(anchor || $(side === 'foe' ? 'foeFace' : 'youFace'), '−' + n);
+  sfx.hurt(); render(); await sleep(420); checkEnd();
+}
+async function attack(atkSide, attacker, targetSide, target){
+  /* target: creature object, or null for the hero */
+  attacker.ready = false;
+  const aEl = findEl(attacker.uid);
+  if (aEl){ aEl.classList.add(atkSide === 'you' ? 'lunge' : 'lungeDown'); }
+  sfx.hit(); await sleep(300);
+  if (target){
+    const tEl = findEl(target.uid);
+    target.hp -= attacker.atk; attacker.hp -= target.atk;
+    floatNum(tEl, '−' + attacker.atk); floatNum(aEl, '−' + target.atk);
+    if (tEl) tEl.classList.add('shake');
+    log(attacker.name + ' strikes ' + target.name + ' (' + attacker.atk + ' ⇄ ' + target.atk + ').',
+        atkSide === 'you' ? 'you' : 'foe');
+  } else {
+    log(attacker.name + ' strikes ' + (targetSide === 'foe' ? 'the Gloam' : 'you') +
+        ' for ' + attacker.atk + '.', atkSide === 'you' ? 'you' : 'foe');
+    await damageHero(targetSide, attacker.atk, null);
+  }
+  if (attacker.kw === 'drain' && attacker.atk > 0){
+    const h = G[atkSide]; const healed = Math.min(attacker.atk, h.maxHp - h.hp);
+    if (healed > 0){ h.hp += healed; floatNum($(atkSide === 'you' ? 'youFace' : 'foeFace'), '+' + healed, 'heal'); sfx.heal(); }
+  }
+  sweepDead(); render(); await sleep(320); checkEnd();
+}
+function playCreature(side, card){
+  const h = G[side];
+  h.hand = h.hand.filter(c => c !== card); h.wax -= card.cost;
+  card.ready = card.kw === 'swift';
+  card.justPlayed = card.kw !== 'swift';
+  h.board.push(card);
+  log((side === 'you' ? 'You summon ' : 'The Gloam summons ') + card.name +
+      ' (' + card.atk + '/' + card.hp + (card.kw ? ', ' + card.kw : '') + ').',
+      side === 'you' ? 'you' : 'foe');
+  sfx.play(); render();
+}
+async function castSpell(side, card, targetSide, target){
+  const h = G[side], s = card.spell;
+  h.hand = h.hand.filter(c => c !== card); h.wax -= card.cost;
+  log((side === 'you' ? 'You cast ' : 'The Gloam casts ') + card.name + '.', side === 'you' ? 'you' : 'foe');
+  sfx.spell(); render(); await sleep(300);
+  if (s.dmg){
+    if (target){ target.hp -= s.dmg; floatNum(findEl(target.uid), '−' + s.dmg); sweepDead(); }
+    else await damageHero(targetSide, s.dmg, null);
+  }
+  if (s.heal){ const healed = Math.min(s.heal, h.maxHp - h.hp); h.hp += healed;
+    floatNum($(side === 'you' ? 'youFace' : 'foeFace'), '+' + healed, 'heal'); sfx.heal(); }
+  if (s.draw) draw(h, s.draw, side);
+  if (s.buff && target){ target.atk += s.buff; target.hp += s.buff; target.maxHp += s.buff;
+    floatNum(findEl(target.uid), '+' + s.buff + '/+' + s.buff, 'heal'); }
+  render(); await sleep(300); checkEnd();
+}
+function spellNeedsTarget(card){
+  const s = card.spell; return s && (s.dmg || s.buff);
+}
+</script>
+<script>
+/* ---- player input ---- */
+async function onHandClick(card, el){
+  if (G.turn !== 'you' || G.busy || G.over) return;
+  if (card.cost > G.you.wax){ hint('Not enough <b>wax</b> for ' + card.name + ' — it costs ' + card.cost + '.'); return; }
+  G.selAttacker = null;
+  if (!card.spell){
+    if (G.you.board.length >= 5){ hint('Your side of the table is <b>full</b> (5 creatures).'); return; }
+    G.stats.played++; playCreature('you', card);
+    hint(card.kw === 'swift' ? '<b>' + card.name + '</b> is Swift — click it, then a target!'
+                             : '<b>' + card.name + '</b> gathers itself. It can attack next round.');
+    return;
+  }
+  if (spellNeedsTarget(card)){
+    if (card.spell.buff && G.you.board.length === 0){ hint('Bless the Wick needs a <b>friendly creature</b>.'); return; }
+    G.selSpell = { card }; render();
+    hint('Choose a target for <b>' + card.name + '</b>' +
+         (card.spell.dmg && !card.spell.creatureOnly ? ' — a creature, or the Gloam itself 🌑' : '') +
+         '. <b>Esc</b> cancels.');
+    return;
+  }
+  G.busy = true; G.stats.played++;
+  await castSpell('you', card, null, null);
+  G.busy = false; render(); defaultHint();
+}
+async function onBoardClick(side, c, el){
+  if (G.turn !== 'you' || G.busy || G.over) return;
+  if (G.selSpell && isTargetable(side, c)){
+    const card = G.selSpell.card; G.selSpell = null; G.busy = true; G.stats.played++;
+    await castSpell('you', card, side, c);
+    G.busy = false; render(); defaultHint(); return;
+  }
+  if (side === 'you'){
+    if (!c.ready){ hint('<b>' + c.name + '</b> ' + (c.justPlayed ? 'was just summoned' : 'has already struck') +
+                         ' — it needs a round to gather.'); return; }
+    G.selAttacker = G.selAttacker === c ? null : c; render();
+    hint(G.selAttacker ? '<b>' + c.name + '</b> (' + c.atk + ' ⚔) — click an enemy' +
+           (guards('foe').length ? ' <b>Guard</b>' : ' creature, or the Gloam 🌑') + '.'
+                       : 'Attack cancelled.');
+    return;
+  }
+  if (side === 'foe' && G.selAttacker){
+    if (!isTargetable(side, c)){ hint('A <b>Guard</b> blocks the way — fight it first.'); return; }
+    const attacker = G.selAttacker; G.selAttacker = null; G.busy = true;
+    await attack('you', attacker, 'foe', c);
+    G.busy = false; render(); defaultHint();
+  }
+}
+$('foeFace').onclick = async () => {
+  if (G.turn !== 'you' || G.busy || G.over) return;
+  if (G.selSpell && isHeroTargetable('foe')){
+    const card = G.selSpell.card; G.selSpell = null; G.busy = true; G.stats.played++;
+    await castSpell('you', card, 'foe', null);
+    G.busy = false; render(); defaultHint(); return;
+  }
+  if (G.selAttacker && isHeroTargetable('foe')){
+    const attacker = G.selAttacker; G.selAttacker = null; G.busy = true;
+    await attack('you', attacker, 'foe', null);
+    G.busy = false; render(); defaultHint();
+  } else if (G.selAttacker && guards('foe').length){
+    hint('A <b>Guard</b> shields the Gloam — fight it first.');
+  }
+};
+function defaultHint(){
+  if (G.over) return;
+  if (G.turn !== 'you'){ hint('The Gloam is moving… watch its hand.'); return; }
+  const ready = G.you.board.filter(c => c.ready).length;
+  const playable = G.you.hand.filter(c => c.cost <= G.you.wax).length;
+  hint('Round <b>' + G.round + '</b> — ' + G.you.wax + ' wax. ' +
+    (playable ? 'Play a glowing card (click or <b>1–7</b>). ' : 'Nothing affordable. ') +
+    (ready ? '<b>' + ready + '</b> creature' + (ready > 1 ? 's' : '') + ' ready to strike. ' : '') +
+    'Then <b>End turn</b>.');
+}
+
+/* ---- the Gloam's mind ---- */
+function aiPickPlay(){
+  const foe = G.foe;
+  const options = foe.hand.filter(c => c.cost <= foe.wax && (c.spell || foe.board.length < 5));
+  if (!options.length) return null;
+  /* lethal / removal spells first */
+  for (const c of options){
+    if (c.spell && c.spell.dmg && !c.spell.creatureOnly && G.you.hp <= c.spell.dmg) return { card:c, targetSide:'you', target:null };
+  }
+  for (const c of options){
+    if (c.spell && c.spell.dmg){
+      const kill = G.you.board.filter(t => t.hp <= c.spell.dmg && t.atk >= 3)
+                              .sort((a,b) => b.atk - a.atk)[0];
+      if (kill) return { card:c, targetSide:'you', target:kill };
+    }
+  }
+  const creatures = options.filter(c => !c.spell)
+    .sort((a,b) => (b.cost + (b.kw === 'guard' ? .6 : 0)) - (a.cost + (a.kw === 'guard' ? .6 : 0)));
+  if (creatures.length) return { card:creatures[0] };
+  for (const c of options){
+    if (c.spell && c.spell.draw) return { card:c };
+    if (c.spell && c.spell.heal && foe.hp <= foe.maxHp - 6) return { card:c };
+    if (c.spell && c.spell.buff && foe.board.length)
+      return { card:c, targetSide:'foe', target:foe.board.slice().sort((a,b)=>b.atk-a.atk)[0] };
+    if (c.spell && c.spell.dmg && G.you.board.length)
+      return { card:c, targetSide:'you', target:G.you.board.slice().sort((a,b)=>b.atk-a.atk)[0] };
+  }
+  return null;
+}
+async function aiTurn(){
+  const foe = G.foe;
+  await sleep(650);
+  let guard = 0;
+  while (!G.over && guard++ < 8){
+    const pick = aiPickPlay();
+    if (!pick) break;
+    if (pick.card.spell) await castSpell('foe', pick.card, pick.targetSide, pick.target);
+    else { playCreature('foe', pick.card); await sleep(480); }
+    if (checkEnd()) return;
+  }
+  /* attacks: favourable trades, then face; guards must be answered */
+  for (const c of foe.board.slice()){
+    if (G.over || !c.ready || c.hp <= 0) continue;
+    const g = guards('you');
+    let target = null, toHero = false;
+    if (g.length){
+      target = g.slice().sort((a,b) => a.hp - b.hp)[0];
+    } else {
+      const trade = G.you.board.filter(t => t.hp <= c.atk && t.atk >= 2 && c.hp > t.atk)
+                               .sort((a,b) => b.atk - a.atk)[0];
+      const lethal = G.you.hp <= foe.board.filter(x => x.ready).reduce((s,x)=>s+x.atk,0);
+      if (trade && !lethal) target = trade; else toHero = true;
+    }
+    await attack('foe', c, 'you', toHero ? null : target);
+    if (checkEnd()) return;
+    await sleep(260);
+  }
+  await sleep(420);
+  if (!G.over) startYourTurn();
+}
+
+/* ---- turn flow ---- */
+function beginRound(h){ h.waxMax = Math.min(7, h.waxMax + 1); h.wax = h.waxMax; }
+function startYourTurn(){
+  G.round++; G.turn = 'you'; G.selAttacker = null; G.selSpell = null;
+  beginRound(G.you); draw(G.you, 1, 'you');
+  G.you.board.forEach(c => { c.ready = true; c.justPlayed = false; });
+  banner('✦ Round ' + G.round + ' — your move ✦');
+  log('— Round ' + G.round + ': your candle grows to ' + G.you.waxMax + ' wax.', 'sys');
+  sfx.turn(); render(); defaultHint();
+  if (checkEnd()) return;
+  if (window.__demo) setTimeout(demoMove, 700 * (window.__speed || 1));
+}
+async function endTurn(){
+  if (G.turn !== 'you' || G.busy || G.over) return;
+  G.selAttacker = null; G.selSpell = null;
+  G.you.board.forEach(c => c.justPlayed = false);
+  G.turn = 'foe'; banner('🌑 The Gloam stirs 🌑'); render(); defaultHint();
+  beginRound(G.foe); draw(G.foe, 1, 'foe');
+  G.foe.board.forEach(c => { c.ready = true; c.justPlayed = false; });
+  render();
+  if (checkEnd()) return;
+  await aiTurn();
+}
+$('endTurn').onclick = endTurn;
+
+function startGame(diff){
+  G.diff = diff; G.over = false; G.started = true; G.round = 0; G.busy = false;
+  G.selAttacker = null; G.selSpell = null;
+  G.stats = { played:0, dealt:0, taken:0, slain:0 };
+  const foeHp = [20, 24, 28][diff];
+  G.you = hero(24); G.foe = hero(foeHp);
+  draw(G.you, 5, 'you'); draw(G.foe, 4, 'foe');
+  $('log').innerHTML = '';
+  $('titleScr').classList.add('hidden'); $('endScr').classList.add('hidden');
+  log('You light your candle against the Gloam (' + foeHp + ' life).', 'sys');
+  log('Spend wax, summon, strike. First to zero loses the light.', 'sys');
+  /* opening round without the extra draw; the Gloam's candle only
+     grows when its first turn begins, so it never races ahead —
+     except on Pyre, where it is already burning when you arrive */
+  G.round = 1; G.turn = 'you';
+  beginRound(G.you);
+  if (diff === 2) beginRound(G.foe);
+  banner('✦ Round 1 — your move ✦');
+  render(); defaultHint();
+  if (window.__demo) setTimeout(demoMove, 800 * (window.__speed || 1));
+}
+function showEnd(won){
+  $('endTitle').textContent = won ? '🌅 DAWN' : '🌑 DARKNESS';
+  $('endSub').textContent = won
+    ? 'The Gloam unravels like smoke. The marsh road is lit, keeper.'
+    : 'Your candle gutters out. The Gloam keeps the road tonight…';
+  const s = G.stats;
+  $('endStats').innerHTML =
+    [['Rounds', G.round], ['Cards played', s.played], ['Damage dealt', s.dealt],
+     ['Creatures slain', s.slain], ['Life left', Math.max(0, G.you.hp)]]
+    .map(([k,v]) => '<div class="stat"><div class="v">' + v + '</div><div class="k">' + k + '</div></div>').join('');
+  $('endScr').classList.remove('hidden');
+  if (won) sfx.win(); else sfx.lose();
+}
+$('againBtn').onclick = () => startGame(G.diff);
+let chosenDiff = 1;
+document.querySelectorAll('.diff').forEach(b => b.onclick = () => {
+  chosenDiff = parseInt(b.dataset.d, 10);
+  document.querySelectorAll('.diff').forEach(x => x.classList.toggle('sel', x === b));
+  tone(600,.12,'triangle',.1,900);
+});
+$('startBtn').onclick = () => startGame(chosenDiff);
+
+/* title fan: three real cards from the pool */
+['Lantern Knight','The Ninth Moon','Tide Serpent'].forEach(n => $('fanRow').appendChild(cardEl(makeCard(n))));
+
+/* ---- keyboard ---- */
+document.addEventListener('keydown', e => {
+  if (!$('titleScr').classList.contains('hidden')){
+    if (e.key >= '1' && e.key <= '3') document.querySelectorAll('.diff')[+e.key - 1].click();
+    if (e.key === 'Enter' || e.key === ' ') startGame(chosenDiff);
+    return;
+  }
+  if (!$('endScr').classList.contains('hidden')){
+    if (e.key === 'Enter' || e.key === ' ' || e.key.toLowerCase() === 'r') startGame(G.diff);
+    return;
+  }
+  if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); endTurn(); }
+  else if (e.key === 'Escape'){ G.selAttacker = null; G.selSpell = null; render(); defaultHint(); }
+  else if (e.key.toLowerCase() === 'm'){ muted = !muted; hint('Sound ' + (muted ? '<b>off</b>' : '<b>on</b>') + '.'); }
+  else if (e.key.toLowerCase() === 'r'){ startGame(G.diff); }
+  else if (e.key >= '1' && e.key <= '8'){
+    const c = G.you && G.you.hand[+e.key - 1];
+    if (c) onHandClick(c, null);
+  }
+});
+
+/* ---- demo autopilot: plays the real rules, any input takes over ---- */
+window.__demo = params.get('demo') === '1';
+window.__speed = parseFloat(params.get('speed') || '1');
+async function demoMove(){
+  if (!window.__demo || G.over || G.turn !== 'you' || G.busy) return;
+  G.busy = true;
+  let guard = 0;
+  while (!G.over && guard++ < 8){
+    const you = G.you;
+    const options = you.hand.filter(c => c.cost <= you.wax && (c.spell || you.board.length < 5));
+    if (!options.length) break;
+    let acted = false;
+    for (const c of options){
+      if (c.spell && c.spell.dmg && !c.spell.creatureOnly && G.foe.hp <= c.spell.dmg){
+        G.stats.played++; await castSpell('you', c, 'foe', null); acted = true; break;
+      }
+      if (c.spell && c.spell.dmg){
+        const kill = G.foe.board.filter(t => t.hp <= c.spell.dmg && t.atk >= 3)
+                                .sort((a,b)=>b.atk-a.atk)[0];
+        if (kill){ G.stats.played++; await castSpell('you', c, 'foe', kill); acted = true; break; }
+      }
+    }
+    if (acted) continue;
+    const creatures = options.filter(c => !c.spell).sort((a,b)=>b.cost-a.cost);
+    if (creatures.length){ G.stats.played++; playCreature('you', creatures[0]); await sleep(430); continue; }
+    const misc = options.find(c => c.spell && (c.spell.draw || (c.spell.heal && you.hp <= you.maxHp - 6) ||
+      (c.spell.buff && you.board.length) || (c.spell.dmg && G.foe.board.length)));
+    if (misc){
+      G.stats.played++;
+      const tgt = misc.spell.buff ? you.board.slice().sort((a,b)=>b.atk-a.atk)[0]
+                : misc.spell.dmg ? G.foe.board.slice().sort((a,b)=>b.atk-a.atk)[0] : null;
+      await castSpell('you', misc, misc.spell.buff ? 'you' : 'foe', tgt); continue;
+    }
+    break;
+  }
+  for (const c of G.you.board.slice()){
+    if (G.over || !c.ready || c.hp <= 0) continue;
+    const g = guards('foe');
+    let target = null, toHero = false;
+    if (g.length) target = g.slice().sort((a,b)=>a.hp-b.hp)[0];
+    else {
+      const trade = G.foe.board.filter(t => t.hp <= c.atk && t.atk >= 2 && c.hp > t.atk)
+                               .sort((a,b)=>b.atk-a.atk)[0];
+      if (trade) target = trade; else toHero = true;
+    }
+    await attack('you', c, 'foe', toHero ? null : target);
+    await sleep(240);
+  }
+  G.busy = false; render();
+  if (!G.over && window.__demo) setTimeout(endTurn, 500 * (window.__speed || 1));
+}
+if (window.__demo){
+  hint('Demo duel — press any key or click to take over.');
+  const take = () => { if (window.__demo){ window.__demo = false; hint('You hold the candle now.'); } };
+  document.addEventListener('keydown', take, { once:false });
+  startGame(parseInt(params.get('diff') || '1', 10));
+}
+
+/* starfield backdrop */
+(function stars(){
+  const cv = $('stars'), ctx = cv.getContext('2d');
+  function drawStars(){
+    cv.width = innerWidth; cv.height = innerHeight;
+    let s = 987654321;
+    const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < 170; i++){
+      ctx.globalAlpha = .25 + rnd() * .75;
+      ctx.fillStyle = rnd() > .85 ? '#ffdf8e' : '#cfe0ff';
+      const r = rnd() * 1.6 + .4;
+      ctx.beginPath(); ctx.arc(rnd() * cv.width, rnd() * cv.height, r, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  drawStars(); addEventListener('resize', drawStars);
+})();
+
+/* hooks for the local headless playtest driver (same rules, no shortcuts) */
+window.__game = { G, startGame, endTurn, onHandClick, onBoardClick,
+  get state(){ return { round:G.round, turn:G.turn, over:G.over,
+    youHp:G.you && G.you.hp, foeHp:G.foe && G.foe.hp,
+    youHand:G.you && G.you.hand.map(c=>c.name), foeHand:G.foe && G.foe.hand.length,
+    youBoard:G.you && G.you.board.map(c=>c.name+' '+c.atk+'/'+c.hp),
+    foeBoard:G.foe && G.foe.board.map(c=>c.name+' '+c.atk+'/'+c.hp),
+    youWax:G.you && G.you.wax }; } };
+render();
+</script>
+</body>
+</html>
